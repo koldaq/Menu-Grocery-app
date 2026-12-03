@@ -142,7 +142,7 @@ try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.recipes))S={recipes:sample(),menu:null,checked:{},extras:[],days:7};
 S.checked=S.checked||{};S.extras=S.extras||[];S.days=S.days||7;
 // ---- Opslag: lokaal, en optioneel gedeeld via Firebase ----
-const FB_CONFIG=null; // wordt ingevuld met de Firebase-gegevens
+const FB_CONFIG={apiKey:"AIzaSyD5moCKo9xJoRgNz_7RBHDlpTk42U4B1Rw",authDomain:"menu-grocery-app.firebaseapp.com",projectId:"menu-grocery-app",storageBucket:"menu-grocery-app.firebasestorage.app",messagingSenderId:"636343733637",appId:"1:636343733637:web:106f9b483c81bf58a4c8ec"};
 const SHARE_KEY='weekmenu.share';
 let SH=null,base=null,ready=false,shareCode=null;
 try{shareCode=localStorage.getItem(SHARE_KEY)}catch(e){}
