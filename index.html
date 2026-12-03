@@ -141,24 +141,70 @@ let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.recipes))S={recipes:sample(),menu:null,checked:{},extras:[],days:7};
 S.checked=S.checked||{};S.extras=S.extras||[];S.days=S.days||7;
-// Opslag: lokaal als snelle kopie, en in je Claude-account (db) als echte bron.
-let DOC=null,synced=false,lastJson='',wq=Promise.resolve(),wt;
+// ---- Opslag: lokaal, en optioneel gedeeld via Firebase ----
+const FB_CONFIG=null; // wordt ingevuld met de Firebase-gegevens
+const SHARE_KEY='weekmenu.share';
+let SH=null,base=null,ready=false,shareCode=null;
+try{shareCode=localStorage.getItem(SHARE_KEY)}catch(e){}
 const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
-function save(){local();if(!DOC)return;clearTimeout(wt);wt=setTimeout(push,400)}
-function push(){const j=JSON.stringify(S);if(j===lastJson)return;lastJson=j;const body=JSON.parse(j);wq=wq.then(()=>DOC.set(body)).catch(()=>{toast('Opslaan in je account mislukt, het staat wel op dit toestel')})}
+const clone=o=>o==null?null:JSON.parse(JSON.stringify(o));
+function save(){local();if(SH&&ready)syncOut()}
 local();
-(async()=>{try{
- if(!window.claude?.use)return;
- const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
- const id=await user.id();if(!id)return;
- DOC=db.collection('data/users/'+id).doc('weekmenu');
- DOC.onSnapshot(snap=>{
-  if(snap.metadata.hasPendingWrites)return;
-  if(!snap.exists){if(!snap.metadata.fromCache){synced=true;push();rerender()}return}
-  const d=snap.data();const j=JSON.stringify(d);synced=!snap.metadata.fromCache;
-  if(j!==lastJson&&Array.isArray(d.recipes)){lastJson=j;S={checked:{},extras:[],days:7,...JSON.parse(j)};local();rerender()}else rerender();
- },()=>{});
-}catch(e){}})();
+const loadScript=src=>new Promise((ok,no)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=no;document.head.appendChild(e)});
+let fbP=null;
+function firebaseReady(){
+ if(!FB_CONFIG)return Promise.reject(new Error('noconfig'));
+ if(!fbP)fbP=loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js')
+  .then(()=>loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js'))
+  .then(()=>{firebase.initializeApp(FB_CONFIG);const db=firebase.firestore();return db.enablePersistence({synchronizeTabs:true}).catch(()=>{}).then(()=>db)});
+ return fbP;
+}
+function newCode(){const A='abcdefghijklmnopqrstuvwxyz0123456789';return[...crypto.getRandomValues(new Uint8Array(24))].map(x=>A[x%36]).join('')}
+async function connect(code,mode){
+ const db=await firebaseReady();const ref=db.collection('households').doc(code);
+ SH={code,db,ref};ready=false;base=null;
+ if(mode==='create'){
+  const b=db.batch();
+  b.set(ref,{menu:clone(S.menu),checked:clone(S.checked)||{},days:S.days,recipesVersion:S.recipesVersion||0});
+  S.recipes.forEach(r=>b.set(ref.collection('recipes').doc(r.id),clone(r)));
+  S.extras.forEach(e=>b.set(ref.collection('extras').doc(e.id),clone(e)));
+  b.commit().catch(()=>toast('Delen mislukt, controleer je internet'));
+ }
+ shareCode=code;try{localStorage.setItem(SHARE_KEY,code)}catch(e){}
+ const got={};
+ const done=k=>{got[k]=true;if(!ready&&got.m&&got.r&&got.x){ready=true;base=clone(S);local();rerender();importRecipes()}else if(ready){base=base||clone(S);local();rerender()}};
+ ref.onSnapshot(sn=>{const d=sn.data()||{};S.menu=d.menu||null;S.checked=d.checked||{};S.days=d.days||7;S.recipesVersion=d.recipesVersion||0;
+  if(base){base.menu=clone(S.menu);base.checked=clone(S.checked);base.days=S.days;base.recipesVersion=S.recipesVersion}done('m')},()=>{});
+ ref.collection('recipes').onSnapshot(sn=>{S.recipes=sn.docs.map(d=>({...d.data(),id:d.id}));if(base)base.recipes=clone(S.recipes);done('r')},()=>{});
+ ref.collection('extras').onSnapshot(sn=>{S.extras=sn.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>(a.t||0)-(b.t||0));if(base)base.extras=clone(S.extras);done('x')},()=>{});
+}
+function syncOut(){
+ if(!base)return;const{ref,db}=SH;const b=db.batch();let n=0;
+ const col=(name,cur,old)=>{const om=new Map(old.map(x=>[x.id,JSON.stringify(x)])),seen=new Set();
+  for(const x of cur){seen.add(x.id);const j=JSON.stringify(x);if(om.get(x.id)!==j){b.set(ref.collection(name).doc(x.id),JSON.parse(j));n++}}
+  for(const id of om.keys())if(!seen.has(id)){b.delete(ref.collection(name).doc(id));n++}};
+ col('recipes',S.recipes,base.recipes||[]);col('extras',S.extras,base.extras||[]);
+ const up=[],FV=firebase.firestore.FieldValue,FP=firebase.firestore.FieldPath;
+ if(JSON.stringify(S.menu)!==JSON.stringify(base.menu))up.push('menu',clone(S.menu));
+ if(S.days!==base.days)up.push('days',S.days);
+ if((S.recipesVersion||0)!==(base.recipesVersion||0))up.push('recipesVersion',S.recipesVersion||0);
+ const ck=new Set([...Object.keys(S.checked||{}),...Object.keys(base.checked||{})]);
+ for(const k of ck){const a=!!S.checked[k],o=!!(base.checked||{})[k];if(a!==o)up.push(new FP('checked',k),a?true:FV.delete())}
+ if(up.length){b.update(ref,...up);n++}
+ base=clone(S);
+ if(n)b.commit().catch(()=>toast('Synchroniseren mislukt'));
+}
+function joinFromHash(){
+ const m=location.hash.match(/^#join=([a-z0-9]{20,})$/);if(!m)return false;
+ const code=m[1];history.replaceState(null,'','#lijst');view='lijst';
+ if(code===shareCode)return false;
+ sheet.innerHTML='<main><h1 style="margin-top:24px">Gedeelde lijst</h1><p>Je bent uitgenodigd om samen de gerechten, het weekmenu en de boodschappenlijst te beheren.</p><p class="sub">Wat nu op dit toestel staat, wordt vervangen door de gedeelde lijst.</p><button class="btn main" id="joinYes">Doe mee</button><div style="height:12px"></div><button class="btn" id="joinNo" style="width:100%">Annuleer</button></main>';
+ sheet.hidden=false;
+ sheet.querySelector('#joinNo').onclick=closeSheet;
+ sheet.querySelector('#joinYes').onclick=()=>{S={recipes:[],menu:null,checked:{},extras:[],days:7};local();closeSheet();render();
+  connect(code,'join').then(()=>toast('Je doet mee met de gedeelde lijst')).catch(()=>toast('Meedoen lukte niet, controleer je internet'))};
+ return true;
+}
 function rerender(){if(typeof render==='function'&&!document.activeElement?.matches('input,textarea'))render()}
 let view=(location.hash.slice(1)||'menu');if(!['menu','lijst','gerechten'].includes(view))view='menu';
 const app=document.getElementById('app'),sheet=document.getElementById('sheet');
@@ -249,7 +295,7 @@ function vLijst(){
  const all=[...g,...ex],done=all.filter(x=>x.done).length;
  const rows=L=>[...L.filter(x=>!x.done),...L.filter(x=>x.done)].map(x=>'<div class="item'+(x.done?' done':'')+'"><button class="box" data-chk="'+esc(x.key)+'" aria-label="Afvinken">'+(x.done?I.check:'')+'</button><div data-chk="'+esc(x.key)+'" style="flex:1"><span class="nm">'+esc(x.name)+'</span>'+(x.qty!=null?' <span class="q">'+fmtQty(x.qty,x.unit)+'</span>':x.unit&&!x.extra?' <span class="q">'+x.unit+'</span>':'')+(x.for.length?'<div class="for">'+esc(x.for.join(', '))+'</div>':'')+'</div>'+(x.extra?'<button class="ic x" data-delx="'+x.extra+'" aria-label="Verwijder">'+I.x+'</button>':'')+'</div>').join('');
  let h='<div class="top"><h1>Boodschappen</h1>'+(all.some(x=>!x.done)?'<button class="btn small" id="share">Deel lijst</button>':'')+'</div>';
- if(all.length)h+='<p class="sub">'+done+' van '+all.length+' in je kar</p><div class="prog"><i style="width:'+(done/all.length*100)+'%"></i></div>';
+ if(all.length)h+='<p class="sub">'+done+' van '+all.length+' in je kar'+(shareCode?' · gedeeld':'')+'</p><div class="prog"><i style="width:'+(done/all.length*100)+'%"></i></div>';
  h+='<h2>Aanvullen</h2><p class="sub" style="margin-bottom:4px">Wat op is in de koelkast of voorraadkast. Zet het hier tijdens de week, het blijft staan tot je het gekocht hebt.</p>';
  h+=rows(ex)||'';
  h+='<form class="add" id="addx"><input type="text" id="extra" placeholder="bv. melk, wc-papier, koffie" autocomplete="off" enterkeyhint="done"><button class="btn">Zet erop</button></form>';
@@ -267,7 +313,10 @@ function vGerechten(){
  const list=S.recipes.filter(r=>r.name.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>score(a)-score(b));
  if(!S.recipes.length)h+='<div class="empty">Nog geen gerechten.<br><br><button class="btn" id="new2">Eerste gerecht toevoegen</button></div>';
  h+=list.map(r=>{const n=daysAgo(r.lastEaten);return'<button class="rec" data-edit="'+r.id+'"><span><span class="nm">'+esc(r.name)+'</span><br><span class="meta" style="font-size:13px;color:var(--soft)">'+r.ingredients.length+' ingrediënten</span></span><span class="ago'+(n==null||n>21?' old':'')+'">'+agoText(r.lastEaten)+'</span></button>'}).join('');
- h+='<h2>Back-up</h2><p class="sub">'+(synced?'Alles wordt automatisch bewaard in je Claude-account, dus je ziet het ook op je Mac of een nieuwe iPhone. Een extra back-up als bestand kan altijd.':'Je gegevens staan nu alleen op dit toestel. Maak af en toe een back-up als bestand.')+'</p><div class="row"><button class="btn" id="exp">Exporteer back-up</button><label class="btn" style="margin:0">Importeer<input type="file" id="imp" accept="application/json,.json" hidden></label></div>';
+ if(FB_CONFIG){h+='<h2>Samen delen</h2>';
+  if(shareCode)h+='<p class="sub">Deze lijst is gedeeld. Wat jullie toevoegen of afvinken, ziet de ander meteen. Stuur deze link naar wie mee de lijst beheert:</p><p style="overflow-wrap:anywhere;font-size:14px">'+esc(shareLink())+'</p><div class="row"><button class="btn" id="sendLink">Deel link</button><button class="btn danger" id="stopShare">Stop met delen op dit toestel</button></div>';
+  else h+='<p class="sub">Beheer de gerechten, het menu en de boodschappenlijst samen met iemand anders, elk vanaf eigen telefoon of laptop.</p><button class="btn" id="mkShare">Maak een gedeelde lijst</button>';}
+ h+='<h2>Back-up</h2><p class="sub">'+(shareCode?'Alles staat ook online in jullie gedeelde lijst. Een extra back-up als bestand kan altijd.':'Je gegevens staan nu alleen op dit toestel. Maak af en toe een back-up als bestand.')+'</p><div class="row"><button class="btn" id="exp">Exporteer back-up</button><label class="btn" style="margin:0">Importeer<input type="file" id="imp" accept="application/json,.json" hidden></label></div>';
  h+='<h2>Instellingen</h2><div class="row"><span>Aantal dagen in menu</span><button class="btn small" data-days="-1">−</button><b style="min-width:20px;text-align:center">'+S.days+'</b><button class="btn small" data-days="1">+</button></div>';
  return h;
 }
@@ -366,9 +415,10 @@ function render(){
  app.innerHTML='<main>'+(view==='menu'?vMenu():view==='lijst'?vLijst():vGerechten())+'</main>';
  document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
  const qi=app.querySelector('#q');if(qi)qi.oninput=e=>{q=e.target.value;const p=e.target.selectionStart;render();const n=app.querySelector('#q');n.focus();n.setSelectionRange(p,p)};
- const f=app.querySelector('#addx');if(f)f.onsubmit=e=>{e.preventDefault();const v=app.querySelector('#extra').value.trim();if(v){S.extras.push({id:uid(),name:v,checked:false});save();render();toast(v+' staat op je lijst');app.querySelector('#extra').focus()}};
+ const f=app.querySelector('#addx');if(f)f.onsubmit=e=>{e.preventDefault();const v=app.querySelector('#extra').value.trim();if(v){S.extras.push({id:uid(),name:v,checked:false,t:Date.now()});save();render();toast(v+' staat op je lijst');app.querySelector('#extra').focus()}};
  const imp=app.querySelector('#imp');if(imp)imp.onchange=e=>{const file=e.target.files[0];if(!file)return;file.text().then(t=>{const d=JSON.parse(t);if(!Array.isArray(d.recipes))throw 0;S={checked:{},extras:[],days:7,...d};save();render();toast(S.recipes.length+' gerechten geïmporteerd')}).catch(()=>toast('Dit bestand is geen geldige back-up'))};
 }
+function shareLink(){return location.origin+location.pathname+'#join='+shareCode}
 function shareList(){
  const g=groceries().filter(e=>!S.checked[e.key]),ex=S.extras.filter(e=>!e.checked);
  let txt='Boodschappen\n';
@@ -391,6 +441,9 @@ document.addEventListener('click',e=>{
  if(d.chk){if(d.chk.startsWith('x:')){const x=S.extras.find(e=>e.id===d.chk.slice(2));if(x)x.checked=!x.checked}else S.checked[d.chk]=!S.checked[d.chk];save();return render()}
  if(d.delx){S.extras=S.extras.filter(x=>x.id!==d.delx);save();return render()}
  if(t.id==='share'){shareList();return}
+ if(t.id==='mkShare'){t.disabled=true;connect(newCode(),'create').then(()=>{render();toast('Gedeelde lijst gemaakt. Stuur nu de link.')}).catch(()=>{t.disabled=false;toast('Lukte niet, controleer je internet')});return}
+ if(t.id==='sendLink'){const url=shareLink();if(navigator.share)navigator.share({title:'Onze boodschappenlijst',text:'Doe mee met onze gedeelde boodschappenlijst:',url}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>toast('Link gekopieerd'));return}
+ if(t.id==='stopShare'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Zeker? Tik nog eens';return}try{localStorage.removeItem(SHARE_KEY)}catch(e){}location.reload();return}
  if(t.id==='uncheck'){S.checked={};S.extras.forEach(x=>x.checked=false);save();return render()}
  if(t.id==='new'||t.id==='new2')return editRecipe(null);
  if(d.edit)return editRecipe(d.edit);
@@ -403,7 +456,7 @@ document.addEventListener('click',e=>{
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['menu','lijst','gerechten'].includes(v)&&v!==view){view=v;render()}});
 render();
 // Gerechten die Claude voor je klaarzet in recipes.json: één keer per versie toevoegen.
-fetch('recipes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+function importRecipes(){fetch('recipes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
  if(!d||!Array.isArray(d.recipes)||!d.version||(S.recipesVersion||0)>=d.version)return;
  const hadSample=S.recipes.some(r=>r.sample);
  S.recipes=S.recipes.filter(r=>!r.sample);
@@ -412,7 +465,10 @@ fetch('recipes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
   S.recipes.push({id:uid(),name:r.name.trim(),lastEaten:r.lastEaten||null,ingredients:(r.ingredients||[]).map(parseLine).filter(Boolean)});have.add(r.name.trim().toLowerCase());n++}
  if(hadSample){S.menu=null;S.checked={}}
  S.recipesVersion=d.version;save();render();if(n)toast(n+' nieuwe gerechten toegevoegd');
-}).catch(()=>{});
+}).catch(()=>{})}
+if(!joinFromHash()&&!shareCode)importRecipes();
+if(shareCode&&FB_CONFIG)connect(shareCode,'resume').catch(()=>{});
+window.addEventListener('hashchange',joinFromHash);
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.includes('claudeusercontent'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
