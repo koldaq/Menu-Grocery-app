@@ -392,6 +392,17 @@ document.addEventListener('click',e=>{
 });
 window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['menu','lijst','gerechten'].includes(v)&&v!==view){view=v;render()}});
 render();
+// Gerechten die Claude voor je klaarzet in recipes.json: één keer per versie toevoegen.
+fetch('recipes.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+ if(!d||!Array.isArray(d.recipes)||!d.version||(S.recipesVersion||0)>=d.version)return;
+ const hadSample=S.recipes.some(r=>r.sample);
+ S.recipes=S.recipes.filter(r=>!r.sample);
+ const have=new Set(S.recipes.map(r=>r.name.trim().toLowerCase()));let n=0;
+ for(const r of d.recipes){if(!r.name||have.has(r.name.trim().toLowerCase()))continue;
+  S.recipes.push({id:uid(),name:r.name.trim(),lastEaten:r.lastEaten||null,ingredients:(r.ingredients||[]).map(parseLine).filter(Boolean)});have.add(r.name.trim().toLowerCase());n++}
+ if(hadSample){S.menu=null;S.checked={}}
+ S.recipesVersion=d.version;save();render();if(n)toast(n+' nieuwe gerechten toegevoegd');
+}).catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.includes('claudeusercontent'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
