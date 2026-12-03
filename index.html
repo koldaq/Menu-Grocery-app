@@ -248,7 +248,7 @@ function vLijst(){
  const ex=S.extras.map(e=>({key:'x:'+e.id,name:e.name,extra:e.id,done:e.checked,for:[]}));
  const all=[...g,...ex],done=all.filter(x=>x.done).length;
  const rows=L=>[...L.filter(x=>!x.done),...L.filter(x=>x.done)].map(x=>'<div class="item'+(x.done?' done':'')+'"><button class="box" data-chk="'+esc(x.key)+'" aria-label="Afvinken">'+(x.done?I.check:'')+'</button><div data-chk="'+esc(x.key)+'" style="flex:1"><span class="nm">'+esc(x.name)+'</span>'+(x.qty!=null?' <span class="q">'+fmtQty(x.qty,x.unit)+'</span>':x.unit&&!x.extra?' <span class="q">'+x.unit+'</span>':'')+(x.for.length?'<div class="for">'+esc(x.for.join(', '))+'</div>':'')+'</div>'+(x.extra?'<button class="ic x" data-delx="'+x.extra+'" aria-label="Verwijder">'+I.x+'</button>':'')+'</div>').join('');
- let h='<h1>Boodschappen</h1>';
+ let h='<div class="top"><h1>Boodschappen</h1>'+(all.some(x=>!x.done)?'<button class="btn small" id="share">Deel lijst</button>':'')+'</div>';
  if(all.length)h+='<p class="sub">'+done+' van '+all.length+' in je kar</p><div class="prog"><i style="width:'+(done/all.length*100)+'%"></i></div>';
  h+='<h2>Aanvullen</h2><p class="sub" style="margin-bottom:4px">Wat op is in de koelkast of voorraadkast. Zet het hier tijdens de week, het blijft staan tot je het gekocht hebt.</p>';
  h+=rows(ex)||'';
@@ -369,6 +369,15 @@ function render(){
  const f=app.querySelector('#addx');if(f)f.onsubmit=e=>{e.preventDefault();const v=app.querySelector('#extra').value.trim();if(v){S.extras.push({id:uid(),name:v,checked:false});save();render();toast(v+' staat op je lijst');app.querySelector('#extra').focus()}};
  const imp=app.querySelector('#imp');if(imp)imp.onchange=e=>{const file=e.target.files[0];if(!file)return;file.text().then(t=>{const d=JSON.parse(t);if(!Array.isArray(d.recipes))throw 0;S={checked:{},extras:[],days:7,...d};save();render();toast(S.recipes.length+' gerechten geïmporteerd')}).catch(()=>toast('Dit bestand is geen geldige back-up'))};
 }
+function shareList(){
+ const g=groceries().filter(e=>!S.checked[e.key]),ex=S.extras.filter(e=>!e.checked);
+ let txt='Boodschappen\n';
+ if(ex.length)txt+='\nAanvullen:\n'+ex.map(e=>'- '+e.name).join('\n')+'\n';
+ if(g.length)txt+='\nVoor het menu:\n'+g.map(e=>'- '+e.name+(e.qty!=null?' ('+fmtQty(e.qty,e.unit)+')':'')).join('\n')+'\n';
+ if(S.menu){const names=S.menu.items.map((it,k)=>{const r=byId(it.recipeId);return r?dayLabel(S.menu.start,k).dn+': '+r.name:''}).filter(Boolean);if(names.length)txt+='\nMenu:\n'+names.join('\n')+'\n'}
+ if(navigator.share)navigator.share({text:txt}).catch(()=>{});
+ else if(navigator.clipboard)navigator.clipboard.writeText(txt).then(()=>toast('Lijst gekopieerd, plak hem in een bericht')).catch(()=>toast('Delen lukte niet'));
+}
 function go(v){view=v;history.replaceState(null,'','#'+v);window.scrollTo(0,0);render()}
 
 document.addEventListener('click',e=>{
@@ -381,6 +390,7 @@ document.addEventListener('click',e=>{
  if(d.eat!=null)return toggleEaten(+d.eat);
  if(d.chk){if(d.chk.startsWith('x:')){const x=S.extras.find(e=>e.id===d.chk.slice(2));if(x)x.checked=!x.checked}else S.checked[d.chk]=!S.checked[d.chk];save();return render()}
  if(d.delx){S.extras=S.extras.filter(x=>x.id!==d.delx);save();return render()}
+ if(t.id==='share'){shareList();return}
  if(t.id==='uncheck'){S.checked={};S.extras.forEach(x=>x.checked=false);save();return render()}
  if(t.id==='new'||t.id==='new2')return editRecipe(null);
  if(d.edit)return editRecipe(d.edit);
