@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>Weekmenu</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Weekmenu">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14130f" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+/* VOICE everyday, a kitchen tool used in the shop with one hand
+   IDEA the week on the fridge: big day names, one dish per line, a shopping list you tick off
+   PICTURE the week menu itself, days hanging on the left
+   COLOUR white ground, near-black ink, tomato red lead, leaf green for done
+   TYPE system UI (native on iPhone, works offline), heavy weight for titles
+   LAYOUT one column max 640px, bottom tab bar; same on phone and laptop */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14130f);--ink:light-dark(#1b1a17,#f3f0ea);--soft:light-dark(#6b665d,#a8a296);--line:light-dark(#e6e1d8,#2f2c26);--card:light-dark(#faf8f4,#1d1b17);--red:light-dark(#d93a1f,#ff6b4d);--redink:#fff;--green:light-dark(#2f8a3e,#5fc46e);--tint:light-dark(#fdeee9,#3a1f19)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:640px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 20px) max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 96px) max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:34px;line-height:1.05;letter-spacing:-.02em;margin:8px 0 4px;font-weight:800}
+h2{font-size:20px;margin:28px 0 8px}
+.sub{color:var(--soft);margin:0 0 18px;font-size:15px}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:12px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:16px}
+.btn:active{transform:scale(.98)}
+.btn.main{background:var(--red);color:var(--redink);border-color:transparent;width:100%;min-height:56px;font-size:18px;border-radius:16px}
+.btn.danger{color:var(--red)}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px;border-radius:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.day{display:grid;grid-template-columns:64px 1fr auto;gap:4px 12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line)}
+.day .dn{font-weight:800;font-size:22px;line-height:1;letter-spacing:-.02em}
+.day .dd{display:block;font-size:13px;font-weight:500;color:var(--soft);letter-spacing:0;margin-top:3px}
+.day .dish{font-size:18px;font-weight:600;line-height:1.25}
+.day .meta{font-size:13px;color:var(--soft)}
+.day.eaten .dish{color:var(--soft);text-decoration:line-through;text-decoration-thickness:2px}
+.day .acts{display:flex;gap:2px}
+.ic{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;color:var(--soft)}
+.ic svg{width:22px;height:22px}
+.ic.on{color:var(--red);background:var(--tint)}
+.ic.ok{color:#fff;background:var(--green)}
+.empty{padding:28px 18px;border:2px dashed var(--line);border-radius:16px;text-align:center;color:var(--soft)}
+.item{display:flex;gap:14px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.box{flex:none;width:28px;height:28px;border-radius:8px;border:2px solid var(--soft);display:grid;place-items:center;margin-top:1px}
+.item.done .box{background:var(--green);border-color:var(--green);color:#fff}
+.item .nm{font-weight:600}
+.item .q{white-space:nowrap;font-variant-numeric:tabular-nums}
+.item .for{font-size:13px;color:var(--soft)}
+.item.done .nm,.item.done .q{color:var(--soft);text-decoration:line-through}
+.item .x{margin-left:auto}
+.prog{height:8px;border-radius:4px;background:var(--line);overflow:hidden;margin:0 0 8px}
+.prog i{display:block;height:100%;background:var(--green);transition:width .3s}
+.rec{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:14px 0;border-bottom:1px solid var(--line);width:100%;text-align:left}
+.rec .nm{font-weight:600;font-size:18px}
+.rec .ago{font-size:14px;color:var(--soft);white-space:nowrap}
+.rec .ago.old{color:var(--red);font-weight:600}
+input[type=text],input[type=search],input[type=date],textarea{width:100%;font-size:16px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+textarea{min-height:200px;line-height:1.5;resize:vertical}
+label{display:block;font-weight:600;margin:16px 0 6px;font-size:15px}
+.hint{font-size:13px;color:var(--soft);margin-top:6px}
+.note{background:var(--tint);border-radius:14px;padding:12px 14px;font-size:15px;margin:0 0 16px}
+.add{display:flex;gap:8px;margin:14px 0 0}
+.add input{flex:1}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line);padding:6px max(8px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 6px) max(8px,env(safe-area-inset-left,0px));z-index:5}
+nav button{flex:1;max-width:200px;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;font-weight:600;color:var(--soft);padding:6px 0;min-height:48px}
+nav button svg{width:26px;height:26px}
+nav button[aria-current=page]{color:var(--red)}
+.sheet{position:fixed;inset:0;background:var(--bg);z-index:10;overflow-y:auto}
+.sheet main{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 32px)}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.preview{font-size:14px;color:var(--soft);margin-top:8px}
+.preview b{color:var(--ink);font-weight:600}
+.qa{margin-top:28px;padding:16px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-size:15px}
+.soft{color:var(--soft)}
+.imp{margin-top:18px;padding:16px;border-radius:16px;background:var(--tint)}
+.imp textarea{min-height:110px;background:var(--bg)}
+.imp .row{margin-top:10px}
+.msg{font-size:14px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 84px);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:15px;z-index:20;max-width:90vw}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav id="nav">
+  <button data-v="menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Weekmenu</button>
+  <button data-v="lijst"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7h2l2 10h9l2-7H8"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>Boodschappen</button>
+  <button data-v="gerechten"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5h16M4 12h16M4 19h10"/></svg>Gerechten</button>
+</nav>
+<div id="sheet" class="sheet" hidden></div>
+<div id="toast" class="toast" hidden></div>
+<script>
+{
+const KEY='weekmenu.v1';
+const DAYS=['zo','ma','di','wo','do','vr','za'];
+const MONTHS=['jan','feb','mrt','apr','mei','jun','jul','aug','sep','okt','nov','dec'];
+const UNITS={g:['g','gr','gram'],kg:['kg','kilo'],ml:['ml'],cl:['cl'],dl:['dl'],l:['l','liter','liters'],el:['el','eetlepel','eetlepels'],tl:['tl','theelepel','theelepels'],stuk:['st','stuk','stuks'],teen:['teen','teentje','teentjes','tenen'],blik:['blik','blikje','blikjes','blikken'],pak:['pak','pakje','pakjes','pakken'],zak:['zak','zakje','zakjes'],bos:['bos','bosje','bosjes'],plak:['plak','plakje','plakjes','plakken'],snuf:['snuf','snufje']};
+const ALIAS={};for(const u in UNITS)for(const a of UNITS[u])ALIAS[a]=u;
+const BASE={kg:['g',1000],l:['ml',1000],cl:['ml',10],dl:['ml',100]};
+const I={
+ lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+ swap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h13l-3-3M20 15H7l3 3"/></svg>',
+ check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+ x:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'};
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,10);
+const iso=d=>{const z=new Date(d);z.setMinutes(z.getMinutes()-z.getTimezoneOffset());return z.toISOString().slice(0,10)};
+const today=()=>iso(new Date());
+const daysAgo=s=>s?Math.round((new Date(today())-new Date(s))/864e5):null;
+const agoText=s=>{const n=daysAgo(s);if(n==null)return'nog nooit';if(n<=0)return'vandaag';if(n==1)return'gisteren';if(n<14)return n+' dagen geleden';if(n<60)return Math.round(n/7)+' weken geleden';return Math.round(n/30)+' maanden geleden'};
+const num=n=>{const r=Math.round(n*100)/100;return String(r).replace('.',',')};
+
+function sample(){
+ const d=n=>iso(Date.now()-n*864e5);
+ const R=(name,ago,ing)=>({id:uid(),name,lastEaten:ago==null?null:d(ago),ingredients:ing.split('\n').map(parseLine).filter(Boolean),sample:true});
+ return[
+  R('Spaghetti bolognese',9,'500 g gehakt\n1 ui\n2 teentjes look\n1 blik tomatenblokjes\n400 g spaghetti\n100 g geraspte kaas'),
+  R('Stoofvlees met frietjes',23,'1 kg stoofvlees\n2 uien\n1 flesje bruin bier\n2 sneden peperkoek\n1 el mosterd\n1 kg aardappelen'),
+  R('Vol-au-vent',31,'1 kip\n250 g champignons\n300 g gehaktballetjes\n4 bladerdeegbakjes\n200 ml room'),
+  R('Witloof met ham en kaas',16,'8 stronken witloof\n8 plakjes ham\n100 g geraspte kaas\n500 ml melk\n1 kg aardappelen'),
+  R('Balletjes in tomatensaus',5,'500 g gehakt\n1 ui\n2 blikjes tomatenblokjes\n1 kg aardappelen'),
+  R('Kipcurry met rijst',12,'500 g kipfilet\n1 ui\n2 el currypasta\n400 ml kokosmelk\n300 g rijst'),
+  R('Zalm met spinazie en puree',40,'4 zalmfilets\n600 g spinazie\n1 kg aardappelen\n250 ml melk'),
+  R('Chili con carne',null,'500 g gehakt\n1 ui\n1 blik kidneybonen\n1 blik tomatenblokjes\n1 rode paprika\n300 g rijst'),
+  R('Stoemp met worst',20,'1 kg aardappelen\n500 g wortelen\n4 braadworsten\n1 ui'),
+  R('Quiche lorraine',8,'1 rol bladerdeeg\n200 g spekblokjes\n4 eieren\n200 ml room\n100 g geraspte kaas')];
+}
+
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.recipes))S={recipes:sample(),menu:null,checked:{},extras:[],days:7};
+S.checked=S.checked||{};S.extras=S.extras||[];S.days=S.days||7;
+// Opslag: lokaal als snelle kopie, en in je Claude-account (db) als echte bron.
+let DOC=null,synced=false,lastJson='',wq=Promise.resolve(),wt;
+const local=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function save(){local();if(!DOC)return;clearTimeout(wt);wt=setTimeout(push,400)}
+function push(){const j=JSON.stringify(S);if(j===lastJson)return;lastJson=j;const body=JSON.parse(j);wq=wq.then(()=>DOC.set(body)).catch(()=>{toast('Opslaan in je account mislukt, het staat wel op dit toestel')})}
+local();
+(async()=>{try{
+ if(!window.claude?.use)return;
+ const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;
+ const id=await user.id();if(!id)return;
+ DOC=db.collection('data/users/'+id).doc('weekmenu');
+ DOC.onSnapshot(snap=>{
+  if(snap.metadata.hasPendingWrites)return;
+  if(!snap.exists){if(!snap.metadata.fromCache){synced=true;push();rerender()}return}
+  const d=snap.data();const j=JSON.stringify(d);synced=!snap.metadata.fromCache;
+  if(j!==lastJson&&Array.isArray(d.recipes)){lastJson=j;S={checked:{},extras:[],days:7,...JSON.parse(j)};local();rerender()}else rerender();
+ },()=>{});
+}catch(e){}})();
+function rerender(){if(typeof render==='function'&&!document.activeElement?.matches('input,textarea'))render()}
+let view=(location.hash.slice(1)||'menu');if(!['menu','lijst','gerechten'].includes(view))view='menu';
+const app=document.getElementById('app'),sheet=document.getElementById('sheet');
+const byId=id=>S.recipes.find(r=>r.id===id);
+
+function parseLine(line){
+ line=line.trim().replace(/^[-•*]\s*/,'');if(!line)return null;
+ const t=line.split(/\s+/);let qty=null,unit='';
+ const fr={'½':.5,'¼':.25,'¾':.75};
+ if(fr[t[0]]!=null)qty=fr[t.shift()];
+ else if(/^\d+\/\d+$/.test(t[0])){const[a,b]=t.shift().split('/');qty=a/b}
+ else{const m=t[0].match(/^(\d+(?:[.,]\d+)?)([a-z]*)$/i);if(m){t.shift();qty=parseFloat(m[1].replace(',','.'));if(m[2]){if(ALIAS[m[2].toLowerCase()])unit=ALIAS[m[2].toLowerCase()];else t.unshift(m[2])}}}
+ if(qty!=null&&!unit&&t.length>1&&ALIAS[t[0].toLowerCase().replace('.','')])unit=ALIAS[t.shift().toLowerCase().replace('.','')];
+ const name=t.join(' ');return name?{name,qty,unit}:null;
+}
+const fmtIng=i=>(i.qty!=null?num(i.qty)+' ':'')+(i.unit?i.unit+' ':'')+i.name;
+function fmtQty(q,u){
+ if(q==null)return'';
+ if(u==='g'&&q>=1000)return num(q/1000)+' kg';
+ if(u==='ml'&&q>=1000)return num(q/1000)+' l';
+ return num(q)+(u?' '+u:'');
+}
+
+function score(r){return r.lastEaten?new Date(r.lastEaten).getTime():-1e15}
+function candidates(exclude){
+ return S.recipes.filter(r=>!exclude.has(r.id)).map(r=>({r,s:score(r)+Math.random()*2*864e5})).sort((a,b)=>a.s-b.s).map(x=>x.r);
+}
+function generate(){
+ const old=S.menu&&S.menu.items||[];
+ const items=[];const used=new Set(old.filter(i=>i.locked&&byId(i.recipeId)).map(i=>i.recipeId));
+ const pool=candidates(used);
+ for(let k=0;k<S.days;k++){
+  const o=old[k];
+  if(o&&o.locked&&byId(o.recipeId))items.push({recipeId:o.recipeId,locked:true,eaten:false,skipped:[]});
+  else{const r=pool.shift();items.push({recipeId:r?r.id:null,locked:false,eaten:false,skipped:[]})}
+ }
+ S.menu={start:today(),items};S.checked={};S.extras=S.extras.filter(e=>!e.checked);save();
+}
+function swap(k){
+ const it=S.menu.items[k];if(it.recipeId)it.skipped.push(it.recipeId);
+ const inMenu=new Set(S.menu.items.map(i=>i.recipeId));
+ let pool=candidates(new Set([...inMenu,...it.skipped]));
+ if(!pool.length){it.skipped=[];pool=candidates(inMenu)}
+ if(pool.length){it.recipeId=pool[0].id;it.eaten=false;save();render()}else toast('Geen ander gerecht beschikbaar');
+}
+function toggleEaten(k){
+ const it=S.menu.items[k],r=byId(it.recipeId);if(!r)return;
+ if(!it.eaten){it.prev=r.lastEaten;r.lastEaten=today();it.eaten=true;toast(r.name+' gegeten')}
+ else{r.lastEaten=it.prev??r.lastEaten;it.eaten=false}
+ save();render();
+}
+
+// enkelvoud/meervoud samen tellen: ui/uien, wortel/wortels
+const stem=n=>{const w=n.toLowerCase().trim().split(/\s+/);const l=w.pop();return[...w,l.length>3?l.replace(/(en|s)$/,''):l].join(' ')};
+function groceries(){
+ const map=new Map();
+ if(S.menu)for(const it of S.menu.items){const r=byId(it.recipeId);if(!r)continue;
+  for(const ing of r.ingredients){
+   let q=ing.qty,u=ing.unit;if(BASE[u]&&q!=null){q*=BASE[u][1];u=BASE[u][0]}
+   const key=stem(ing.name)+'|'+u;
+   const e=map.get(key)||{key,name:ing.name,unit:u,qty:null,for:[]};
+   if(q!=null)e.qty=(e.qty||0)+q;if(!e.for.includes(r.name))e.for.push(r.name);map.set(key,e);
+ }}
+ return[...map.values()].sort((a,b)=>a.name.localeCompare(b.name,'nl'));
+}
+
+function dayLabel(start,k){const d=new Date(start);d.setDate(d.getDate()+k);return{dn:DAYS[d.getDay()],dd:d.getDate()+' '+MONTHS[d.getMonth()]}}
+
+function quickAdd(){const n=S.extras.filter(e=>!e.checked).length;return'<div class="qa"><b>Iets op?</b> Zet het op je aanvullijst, dan komt het mee op je boodschappenlijst.'+(n?' <span class="soft">('+n+' staan er al op)</span>':'')+'<form class="add" id="addx"><input type="text" id="extra" placeholder="bv. melk, eieren, koffie" autocomplete="off" enterkeyhint="done"><button class="btn">Zet erop</button></form></div>'}
+function vMenu(){
+ const m=S.menu;let h='<h1>Weekmenu</h1>';
+ if(!S.recipes.length)return h+'<p class="sub">Voeg eerst een paar gerechten toe.</p><button class="btn main" data-go="gerechten">Gerechten toevoegen</button>';
+ if(!m)return h+'<p class="sub">'+S.recipes.length+' gerechten klaar. Druk op de knop en je krijgt een menu met de gerechten die je het langst niet meer gegeten hebt.</p><button class="btn main" id="gen">Ik ga boodschappen doen</button>'+quickAdd();
+ const locked=m.items.filter(i=>i.locked).length;
+ h+='<p class="sub">Gemaakt op '+dayLabel(m.start,0).dd+'. Vergrendel wat je wil houden, wissel de rest.</p>';
+ h+=m.items.map((it,k)=>{const r=byId(it.recipeId),d=dayLabel(m.start,k);
+  return'<div class="day'+(it.eaten?' eaten':'')+'"><div class="dn">'+d.dn+'<span class="dd">'+d.dd+'</span></div><div><div class="dish">'+(r?esc(r.name):'<span class="meta">Geen gerecht meer over</span>')+'</div>'+(r?'<div class="meta">Laatst: '+(it.eaten?'vandaag':agoText(r.lastEaten))+'</div>':'')+'</div><div class="acts">'
+  +'<button class="ic'+(it.locked?' on':'')+'" data-lock="'+k+'" aria-label="Vergrendel">'+I.lock+'</button>'
+  +'<button class="ic" data-swap="'+k+'" aria-label="Wissel"'+(it.locked?' hidden':'')+'>'+I.swap+'</button>'
+  +'<button class="ic'+(it.eaten?' ok':'')+'" data-eat="'+k+'" aria-label="Gegeten"'+(r?'':' hidden')+'>'+I.check+'</button></div></div>'}).join('');
+ h+='<div style="height:20px"></div><div class="row"><button class="btn main" id="gen">'+(locked?'Nieuw menu ('+locked+' vergrendeld blijven)':'Nieuw menu maken')+'</button></div>';
+ h+='<p class="hint" style="text-align:center">Vinkje = gegeten, dan schuift het gerecht achteraan.</p>'+quickAdd();
+ return h;
+}
+function vLijst(){
+ const g=groceries().map(e=>({...e,done:!!S.checked[e.key]}));
+ const ex=S.extras.map(e=>({key:'x:'+e.id,name:e.name,extra:e.id,done:e.checked,for:[]}));
+ const all=[...g,...ex],done=all.filter(x=>x.done).length;
+ const rows=L=>[...L.filter(x=>!x.done),...L.filter(x=>x.done)].map(x=>'<div class="item'+(x.done?' done':'')+'"><button class="box" data-chk="'+esc(x.key)+'" aria-label="Afvinken">'+(x.done?I.check:'')+'</button><div data-chk="'+esc(x.key)+'" style="flex:1"><span class="nm">'+esc(x.name)+'</span>'+(x.qty!=null?' <span class="q">'+fmtQty(x.qty,x.unit)+'</span>':x.unit&&!x.extra?' <span class="q">'+x.unit+'</span>':'')+(x.for.length?'<div class="for">'+esc(x.for.join(', '))+'</div>':'')+'</div>'+(x.extra?'<button class="ic x" data-delx="'+x.extra+'" aria-label="Verwijder">'+I.x+'</button>':'')+'</div>').join('');
+ let h='<h1>Boodschappen</h1>';
+ if(all.length)h+='<p class="sub">'+done+' van '+all.length+' in je kar</p><div class="prog"><i style="width:'+(done/all.length*100)+'%"></i></div>';
+ h+='<h2>Aanvullen</h2><p class="sub" style="margin-bottom:4px">Wat op is in de koelkast of voorraadkast. Zet het hier tijdens de week, het blijft staan tot je het gekocht hebt.</p>';
+ h+=rows(ex)||'';
+ h+='<form class="add" id="addx"><input type="text" id="extra" placeholder="bv. melk, wc-papier, koffie" autocomplete="off" enterkeyhint="done"><button class="btn">Zet erop</button></form>';
+ h+='<h2>Voor het menu</h2>';
+ h+=S.menu?rows(g):'<p class="sub">Druk op "Ik ga boodschappen doen" bij Weekmenu, dan komt hier alles wat je voor de gerechten nodig hebt.</p>';
+ if(done)h+='<div style="margin-top:16px"><button class="btn small" id="uncheck">Alles weer aanvinkbaar maken</button></div>';
+ return h;
+}
+let q='';
+function vGerechten(){
+ let h='<div class="top"><h1>Gerechten</h1><button class="btn small" id="new">+ Nieuw</button></div>';
+ if(S.recipes.some(r=>r.sample))h+='<div class="note">Dit zijn voorbeeldgerechten om te proberen. <button class="btn small danger" id="clearSample" style="margin-top:8px">Wis alle voorbeelden</button></div>';
+ h+='<p class="sub">Langst niet gegeten bovenaan. Rood = meer dan 3 weken geleden.</p>';
+ if(S.recipes.length>6)h+='<input type="search" id="q" placeholder="Zoek een gerecht" value="'+esc(q)+'" style="margin-bottom:6px">';
+ const list=S.recipes.filter(r=>r.name.toLowerCase().includes(q.toLowerCase())).sort((a,b)=>score(a)-score(b));
+ if(!S.recipes.length)h+='<div class="empty">Nog geen gerechten.<br><br><button class="btn" id="new2">Eerste gerecht toevoegen</button></div>';
+ h+=list.map(r=>{const n=daysAgo(r.lastEaten);return'<button class="rec" data-edit="'+r.id+'"><span><span class="nm">'+esc(r.name)+'</span><br><span class="meta" style="font-size:13px;color:var(--soft)">'+r.ingredients.length+' ingrediënten</span></span><span class="ago'+(n==null||n>21?' old':'')+'">'+agoText(r.lastEaten)+'</span></button>'}).join('');
+ h+='<h2>Back-up</h2><p class="sub">'+(synced?'Alles wordt automatisch bewaard in je Claude-account, dus je ziet het ook op je Mac of een nieuwe iPhone. Een extra back-up als bestand kan altijd.':'Je gegevens staan nu alleen op dit toestel. Maak af en toe een back-up als bestand.')+'</p><div class="row"><button class="btn" id="exp">Exporteer back-up</button><label class="btn" style="margin:0">Importeer<input type="file" id="imp" accept="application/json,.json" hidden></label></div>';
+ h+='<h2>Instellingen</h2><div class="row"><span>Aantal dagen in menu</span><button class="btn small" data-days="-1">−</button><b style="min-width:20px;text-align:center">'+S.days+'</b><button class="btn small" data-days="1">+</button></div>';
+ return h;
+}
+
+function editRecipe(id){
+ const r=id?byId(id):{name:'',ingredients:[],lastEaten:null};
+ sheet.innerHTML='<main><div class="top"><button class="btn small" id="cancel">Annuleer</button><button class="btn small" id="saveR" style="background:var(--red);color:#fff;border-color:transparent">Bewaar</button></div>'
+ +'<h1 style="margin-top:16px">'+(id?'Gerecht bewerken':'Nieuw gerecht')+'</h1>'
+ +importBlock()
+ +'<label for="rn">Naam</label><input type="text" id="rn" value="'+esc(r.name)+'" placeholder="bv. Lasagne">'
+ +'<label for="ri">Ingrediënten, één per lijn</label><textarea id="ri" placeholder="500 g gehakt&#10;1 ui&#10;2 teentjes look&#10;1 blik tomatenblokjes">'+esc(r.ingredients.map(fmtIng).join('\n'))+'</textarea>'
+ +'<div class="hint">Schrijf hoeveelheid, eenheid en naam: 500 g gehakt, 1 l melk, 2 el olijfolie. Dezelfde ingrediënten worden op de boodschappenlijst samengeteld.</div><div class="preview" id="pv"></div>'
+ +'<label for="rd">Laatst gegeten</label><div class="row"><input type="date" id="rd" value="'+(r.lastEaten||'')+'" style="flex:1"><button class="btn small" id="tod">Vandaag</button></div><div class="hint">Leeg laten als je het nog nooit gegeten hebt.</div>'
+ +(id?'<div style="margin-top:32px"><button class="btn danger" id="del">Verwijder gerecht</button></div>':'')+'</main>';
+ sheet.hidden=false;document.body.style.overflow='hidden';
+ const ri=sheet.querySelector('#ri'),pv=sheet.querySelector('#pv');
+ const prev=()=>{const L=ri.value.split('\n').map(parseLine).filter(Boolean);pv.innerHTML=L.length?'Herkend: '+L.map(i=>'<b>'+esc(fmtQty(i.qty,i.unit))+'</b> '+esc(i.name)).join(' · '):''};prev();
+ ri.oninput=prev;
+ sheet.querySelector('#tod').onclick=()=>sheet.querySelector('#rd').value=today();
+ sheet.querySelector('#cancel').onclick=closeSheet;
+ sheet.querySelector('#saveR').onclick=()=>{
+  const name=sheet.querySelector('#rn').value.trim();if(!name){sheet.querySelector('#rn').focus();toast('Geef het gerecht een naam');return}
+  const data={name,ingredients:ri.value.split('\n').map(parseLine).filter(Boolean),lastEaten:sheet.querySelector('#rd').value||null};
+  if(id){Object.assign(r,data);delete r.sample}else S.recipes.push({id:uid(),...data});
+  save();closeSheet();render();toast('Bewaard');
+ };
+ const del=sheet.querySelector('#del');
+ if(del)del.onclick=()=>{if(!del.dataset.sure){del.dataset.sure=1;del.textContent='Zeker? Tik nog eens om te verwijderen';return}
+  S.recipes=S.recipes.filter(x=>x.id!==id);if(S.menu)S.menu.items.forEach(i=>{if(i.recipeId===id){i.recipeId=null;i.locked=false}});save();closeSheet();render();toast('Verwijderd')};
+ wireImport();
+}
+// ---- Gerecht uit foto of tekst ----
+let SAMPLE=null;
+try{window.claude?.use?.('sample').then(x=>{SAMPLE=x}).catch(()=>{})}catch(e){}
+function importBlock(){
+ return '<div class="imp"><b>Snel invullen</b><div class="hint" style="margin-top:4px">'+(SAMPLE?'Kies een foto uit een kookboek of een screenshot van een Instagram-post, of plak de tekst van het recept. Claude zoekt de naam en ingrediënten.':'Plak de tekst van een recept (bv. de beschrijving van een Instagram-post). Van een foto kopieer je de tekst zo: open de foto, houd je vinger op de tekst en kies Kopieer.')+'</div>'
+ +'<textarea id="src" placeholder="Plak hier de recepttekst"></textarea>'
+ +'<div class="row">'+(SAMPLE?'<label class="btn" style="margin:0">Foto kiezen<input type="file" id="pic" accept="image/*" multiple hidden></label>':'')+'<button class="btn" id="extract">Haal ingrediënten eruit</button></div>'
+ +'<div class="msg" id="impmsg" hidden></div></div>';
+}
+const SYSTEM='Je krijgt een recept (foto en/of tekst). Haal de naam van het gerecht en de ingrediëntenlijst eruit, in het Nederlands (Vlaams). Vertaal anderstalige ingrediënten. Gebruik metrische eenheden; zet cups, oz en lb om naar g of ml. Eenheid kies je uit: g, kg, ml, cl, dl, l, el, tl, stuk, teen, blik, pak, zak, bos, plak, snuf, of leeg als het om stuks gaat (bv. 2 uien: qty 2, unit leeg). qty is een getal of null als er geen hoeveelheid is (zout, peper naar smaak). Laat bereidingsstappen weg. Antwoord alleen met JSON: {"name":"...","ingredients":[{"qty":500,"unit":"g","name":"gehakt"}],"ok":true}. Staat er geen recept in, antwoord {"ok":false}.';
+async function shrink(f){
+ const img=await createImageBitmap(f);const k=Math.min(1,1600/Math.max(img.width,img.height));
+ const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ return new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+}
+function localExtract(text){
+ const lines=text.split(/\r?\n/).map(l=>l.replace(/[\u{1F300}-\u{1FAFF}☀-➿]/gu,'').trim()).filter(Boolean);
+ let name='',ing=[],mode=0;
+ for(const l of lines){
+  const low=l.toLowerCase();
+  if(/^(ingredi|benodigd|wat heb je nodig|nodig)/.test(low)){mode=1;continue}
+  if(/^(bereiding|werkwijze|instructie|zo maak je|aan de slag|stappen)/.test(low)){mode=2;continue}
+  if(mode===2)continue;
+  const looks=/^([-•*·▪︎]|\d|½|¼|¾)/.test(l)&&l.length<70&&!/^\d+[.)]\s/.test(l);
+  if(looks||(mode===1&&l.length<60)){const p=parseLine(l);if(p)ing.push(p)}
+  else if(!name&&!/^https?:/.test(l)&&l.length<60)name=l;
+ }
+ return{name,ingredients:ing};
+}
+function wireImport(){
+ const msg=sheet.querySelector('#impmsg'),src=sheet.querySelector('#src'),pic=sheet.querySelector('#pic'),btn=sheet.querySelector('#extract');
+ const say=(t)=>{msg.hidden=false;msg.textContent=t};
+ const fill=res=>{
+  if(!res||!res.ingredients||!res.ingredients.length){say('Ik vond geen ingrediënten. Probeer een scherpere foto, of plak de tekst.');return}
+  const rn=sheet.querySelector('#rn'),ri=sheet.querySelector('#ri');
+  if(res.name&&!rn.value.trim())rn.value=res.name;
+  const L=res.ingredients.map(i=>({name:String(i.name||'').trim(),qty:typeof i.qty==='number'?i.qty:null,unit:ALIAS[String(i.unit||'').toLowerCase()]||''})).filter(i=>i.name);
+  ri.value=(ri.value.trim()?ri.value.trim()+'\n':'')+L.map(fmtIng).join('\n');ri.dispatchEvent(new Event('input'));
+  say(L.length+' ingrediënten ingevuld. Kijk ze even na en druk op Bewaar.');
+ };
+ let files=[];
+ if(pic)pic.onchange=()=>{files=[...pic.files];if(files.length){say(files.length+(files.length>1?' foto\'s':' foto')+' gekozen. Druk op Haal ingrediënten eruit.');}};
+ btn.onclick=async()=>{
+  const text=src.value.trim();
+  if(!text&&!files.length){say(SAMPLE?'Kies eerst een foto of plak tekst.':'Plak eerst de tekst van het recept.');return}
+  if(/^https?:\/\/\S+$/.test(text)&&!files.length){say('Een link alleen kan ik niet openen: Instagram laat dat niet toe. Maak een screenshot van de post (of kopieer de beschrijving) en gebruik die.');return}
+  if(!SAMPLE){fill(localExtract(text));return}
+  btn.disabled=true;say('Claude leest het recept… dit duurt een tiental seconden.');
+  try{
+   const images=[];for(const f of files.slice(0,4))images.push(await shrink(f));
+   const res=await SAMPLE.json(SYSTEM+(text?'\n\nTekst:\n'+text:''),images.length?{images}:{});
+   if(res&&res.ok===false){say('Ik zie geen recept op deze foto of in deze tekst.')}else fill(res);
+  }catch(e){
+   if(e&&e.code==='not_granted')say('Je gaf geen toestemming om Claude te gebruiken. Plak de tekst, dan probeer ik het zelf.');
+   else if(e&&e.code==='rate_limited')say('Even te veel aanvragen. Probeer het over een minuutje opnieuw.');
+   else{const r=text?localExtract(text):null;if(r&&r.ingredients.length)fill(r);else say('Dat lukte niet ('+(e&&e.code||'fout')+'). Probeer het nog eens of plak de tekst.')}
+  }finally{btn.disabled=false}
+ };
+}
+function closeSheet(){sheet.hidden=true;sheet.innerHTML='';document.body.style.overflow=''}
+
+let tt;function toast(t){const e=document.getElementById('toast');e.textContent=t;e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,1800)}
+
+function render(){
+ app.innerHTML='<main>'+(view==='menu'?vMenu():view==='lijst'?vLijst():vGerechten())+'</main>';
+ document.querySelectorAll('#nav button').forEach(b=>b.dataset.v===view?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+ const qi=app.querySelector('#q');if(qi)qi.oninput=e=>{q=e.target.value;const p=e.target.selectionStart;render();const n=app.querySelector('#q');n.focus();n.setSelectionRange(p,p)};
+ const f=app.querySelector('#addx');if(f)f.onsubmit=e=>{e.preventDefault();const v=app.querySelector('#extra').value.trim();if(v){S.extras.push({id:uid(),name:v,checked:false});save();render();toast(v+' staat op je lijst');app.querySelector('#extra').focus()}};
+ const imp=app.querySelector('#imp');if(imp)imp.onchange=e=>{const file=e.target.files[0];if(!file)return;file.text().then(t=>{const d=JSON.parse(t);if(!Array.isArray(d.recipes))throw 0;S={checked:{},extras:[],days:7,...d};save();render();toast(S.recipes.length+' gerechten geïmporteerd')}).catch(()=>toast('Dit bestand is geen geldige back-up'))};
+}
+function go(v){view=v;history.replaceState(null,'','#'+v);window.scrollTo(0,0);render()}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,[data-chk]');if(!t)return;const d=t.dataset;
+ if(d.v)return go(d.v);
+ if(d.go)return go(d.go);
+ if(t.id==='gen'){generate();render();const n=S.extras.length;toast('Menu klaar. Je lijst staat bij Boodschappen'+(n?', met '+n+' om aan te vullen':''));return}
+ if(d.lock!=null){const it=S.menu.items[d.lock];it.locked=!it.locked;save();return render()}
+ if(d.swap!=null)return swap(+d.swap);
+ if(d.eat!=null)return toggleEaten(+d.eat);
+ if(d.chk){if(d.chk.startsWith('x:')){const x=S.extras.find(e=>e.id===d.chk.slice(2));if(x)x.checked=!x.checked}else S.checked[d.chk]=!S.checked[d.chk];save();return render()}
+ if(d.delx){S.extras=S.extras.filter(x=>x.id!==d.delx);save();return render()}
+ if(t.id==='uncheck'){S.checked={};S.extras.forEach(x=>x.checked=false);save();return render()}
+ if(t.id==='new'||t.id==='new2')return editRecipe(null);
+ if(d.edit)return editRecipe(d.edit);
+ if(d.days){S.days=Math.max(1,Math.min(14,S.days+ +d.days));save();return render()}
+ if(t.id==='clearSample'){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='Zeker? Tik nog eens';return}S.recipes=S.recipes.filter(r=>!r.sample);S.menu=null;S.checked={};save();return render()}
+ if(t.id==='exp'){const data=JSON.stringify(S,null,1),filename='weekmenu-backup-'+today()+'.json';
+  const dl=window.claude?.use?claude.use('downloads'):Promise.resolve(null);
+  dl.then(d=>{if(d)return d.save({filename,data}).then(()=>toast('Back-up bewaard'));const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=filename;document.body.appendChild(a);a.click();a.remove();toast('Back-up gemaakt')}).catch(e=>{if(e&&e.code!=='dismissed'&&e.code!=='declined')toast('Back-up bewaren lukte niet')})}
+});
+window.addEventListener('hashchange',()=>{const v=location.hash.slice(1);if(['menu','lijst','gerechten'].includes(v)&&v!==view){view=v;render()}});
+render();
+if('serviceWorker' in navigator&&location.protocol==='https:'&&!location.hostname.endsWith('claude.ai')&&!location.hostname.includes('claudeusercontent'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
